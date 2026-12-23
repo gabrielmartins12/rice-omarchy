@@ -149,7 +149,8 @@ def run_step(bot, job, text, mode, profile=None, role="", timeout=900, source="m
         argv[0] = os.environ["RICE_BOTS_FAKE"]
     decisions = _decisions_file(job["id"], bot["id"])
     # o bot não herda o maestro: senão o hook do Claude e o notify do Codex o fariam falar
-    env = {**{k: v for k, v in os.environ.items() if k not in ("RICE_MAESTRO", "RICE_REMOTO")}, **extra, "RICE_BOT": bot["id"], "RICE_BOT_JOB": job["id"], "RICE_BOT_DECISIONS": str(decisions)}
+    env = {**{k: v for k, v in os.environ.items() if k not in ("RICE_MAESTRO", "RICE_REMOTO")}, **extra, "RICE_BOT": bot["id"], "RICE_BOT_JOB": job["id"], "RICE_BOT_DECISIONS": str(decisions),
+           "RICE_BOT_RUNNER": str(os.getpid())}  # enquanto este processo viver (ver identidade.py)
 
     if not job.get("note"):  # no disco antes de o agente começar: os bots de um bot maestro leem o trabalho de lá
         fresh = jobs.load_job(job["id"])

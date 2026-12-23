@@ -251,6 +251,14 @@ test("a happy bot rests after 3 s", () => {
   assert.equal(Model.reduceBots(bots, { event: "tick", ts: 13 }).claudio.state, "idle")
 })
 
+test("a failed bot leaves the island after 30 min; a quiet one only after its longest turn", () => {
+  const after = (state, s) => Model.reduceBots(Model.reduceBots({}, botEvent({ state })), { event: "tick", ts: 10 + s }).claudio.state
+  assert.equal(after("blocked", 30 * 60 - 1), "blocked")
+  assert.equal(after("blocked", 30 * 60), "idle")
+  assert.equal(after("working", 60 * 60), "working") // a maestro may wait for its bots for an hour
+  assert.equal(after("working", 61 * 60), "idle")
+})
+
 test("the voice event only takes booleans", () => {
   const voz = (extra) => Model.sanitize(line({ v: 1, ts: 1, event: "voz", ...extra }))
   assert.equal(voz({ on: true, speaking: "yes" }), null)

@@ -230,11 +230,11 @@ Item {
   // session key → the Hyprland window it runs in, for "go to the terminal".
   property var sessionWindows: ({})
 
-  // Fast while an avatar shows "done" (3 s back to idle), slow otherwise (stale sessions).
+  // Fast while an avatar shows "done" (3 s back to idle), slow otherwise (stale sessions and bots).
   Timer {
     interval: root.botsResting || root.sessions.some(function(s) { return s.status === "done" }) ? 500 : 60000
     repeat: true
-    running: root.sessions.length > 0 || root.botsResting
+    running: root.sessions.length > 0 || Object.keys(root.bots).some(function(id) { return root.bots[id].state !== "idle" })
     onTriggered: {
       var tick = { event: "tick", ts: Date.now() / 1000 }
       root.state = Model.reduce(root.state, tick)

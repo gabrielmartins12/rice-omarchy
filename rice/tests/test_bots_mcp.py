@@ -145,7 +145,7 @@ class Maestro(Base):
                                "from botlib.trabalho import jobs; print(jobs.new_job(sys.argv[2])['id'])",
                                str(RICE), str(self.cwd)], env=self.env, capture_output=True, text=True, check=True)
         job_id = made.stdout.strip()
-        c = self.client(env={**self.env, "RICE_BOT": "maestro", "RICE_BOT_JOB": job_id})
+        c = self.client(env={**self.env, "RICE_BOT": "maestro", "RICE_BOT_JOB": job_id, "RICE_BOT_RUNNER": str(os.getpid())})
         c.start()
         self.assertEqual(c.tool("dar_tarefa", bot="claudio", tarefa="a"), ("Claudio: ok: a", False))
         text, err = c.tool("dar_tarefa", bot="maestro", tarefa="b")
@@ -159,10 +159,18 @@ class Maestro(Base):
         self.assertEqual((job["id"], job["open"], job["bots"]), (job_id, True, ["claudio"]))
 
     def test_a_bot_that_is_not_a_maestro_never_gets_the_maestro_tools(self):
-        p = subprocess.run([sys.executable, str(MCP)], env={**self.env, "RICE_BOT": "claudio"}, cwd=self.cwd,
+        p = subprocess.run([sys.executable, str(MCP)], env={**self.env, "RICE_BOT": "claudio", "RICE_BOT_RUNNER": str(os.getpid())}, cwd=self.cwd,
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
         self.assertEqual(p.returncode, 2)
         self.assertIn("maestro", p.stderr)
+
+    def test_a_terminal_left_open_by_a_finished_bot_is_not_that_bot(self):
+        done = subprocess.Popen(["true"])
+        done.wait()
+        c = self.client(env={**self.env, "RICE_BOT": "claudio", "RICE_BOT_JOB": "acabou", "RICE_BOT_RUNNER": str(done.pid)})
+        c.start()
+        self.assertEqual(c.tool("dar_tarefa", bot="claudio", tarefa="a"), ("Claudio: ok: a", False))
+        c.close()
 
     def test_closing_the_maestro_stops_its_bots(self):
         pidfile = self.dir / "agente.pid"
@@ -230,7 +238,8 @@ class Maestro(Base):
 class Permission(Base):
     def env_for_bot(self):
         self.decisions = self.dir / "state" / "jobs" / "j1" / "claudio-1.decisions.jsonl"
-        return {**self.env, "RICE_BOT": "claudio", "RICE_BOT_JOB": "j1", "RICE_BOT_DECISIONS": str(self.decisions)}
+        return {**self.env, "RICE_BOT": "claudio", "RICE_BOT_JOB": "j1", "RICE_BOT_DECISIONS": str(self.decisions),
+                "RICE_BOT_RUNNER": str(os.getpid())}
 
     def ask(self, c):
         payload = {"tool_name": "Bash", "input": {"command": "npm test", "description": "testes"}, "tool_use_id": "t1"}

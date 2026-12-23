@@ -140,14 +140,19 @@ function reduce(state, event) {
 // --- Bots and voice ------------------------------------------------------------
 var BOT_FROM_AGENT = { tool_start: "working", prompt: "thinking", tool_end: "thinking", permission_request: "waiting" }
 var HAPPY_SECONDS = 3
+// A failed bot leaves the island after STALE_SECONDS; the chat keeps what it said. Any other state this long without
+// news is a bot that was killed: the longest turn, a maestro waiting for its bots, is one hour.
+var BOT_LOST_SECONDS = 61 * 60
 
-// bots: { id: {state, task, role, say, since, seen} }. A tick rests a happy bot.
+// bots: { id: {state, task, role, say, since, seen} }. A tick rests a happy bot, and one that has gone quiet.
 function reduceBots(bots, event) {
   bots = bots || {}
   if (event.event === "tick") {
     var rested = null
     for (var id in bots) {
-      if (bots[id].state === "happy" && event.ts - bots[id].since >= HAPPY_SECONDS) {
+      var b = bots[id], quiet = event.ts - b.seen
+      if (b.state === "happy" && event.ts - b.since >= HAPPY_SECONDS || b.state === "blocked" && quiet >= STALE_SECONDS
+          || b.state !== "idle" && quiet >= BOT_LOST_SECONDS) {
         rested = rested || Object.assign({}, bots)
         rested[id] = Object.assign({}, bots[id], { state: "idle", since: event.ts })
       }

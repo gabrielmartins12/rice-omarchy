@@ -155,6 +155,20 @@ class Bots(unittest.TestCase):
         self.assertEqual(fake.emitted[0]["bot"], "claudio")
         self.assertNotIn("bot", fake.emitted[1])
 
+    def test_a_terminal_left_open_by_a_finished_bot_is_not_that_bot(self):
+        import os, subprocess
+        from unittest import mock
+        done = subprocess.Popen(["true"])
+        done.wait()
+        for runner, bot in ((str(os.getpid()), "maestro"), (str(done.pid), None), (None, None)):
+            env = {"RICE_BOT": "maestro", "RICE_PERM_SOCK": "/x", **({"RICE_BOT_RUNNER": runner} if runner else {})}
+            fake = FakeEmitter()
+            with mock.patch.dict(os.environ, env), mock.patch.object(hook, "_emitter", lambda: fake), \
+                    mock.patch("sys.stdin.read", lambda: json.dumps(payload("PreToolUse", tool_name="Read"))), \
+                    self.assertRaises(SystemExit):
+                hook.run("claude")
+            self.assertEqual(fake.emitted[0].get("bot"), bot)
+
     def test_a_bot_permission_decision_is_logged_for_rice_bot(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:

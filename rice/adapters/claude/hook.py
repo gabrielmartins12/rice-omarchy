@@ -127,6 +127,10 @@ def _emitter():
 
 def run(agent: str) -> None:
     try:
+        if "RICE_BOT" in os.environ:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+            from botlib.identidade import forget_finished_bot
+            forget_finished_bot()
         result = handle(sys.stdin.read(), os.getppid(), _emitter(), agent)
         if result:
             print(result)

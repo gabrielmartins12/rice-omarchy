@@ -11,7 +11,7 @@
 // RICE_BOT_DECISIONS for rice-bot.
 import net from "node:net"
 import { randomUUID } from "node:crypto"
-import { appendFileSync, mkdirSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 const SUMMARY_KEYS = ["command", "filePath", "file_path", "path", "url", "pattern", "query", "description"]
@@ -114,9 +114,11 @@ export default {
   async setup(ctx, options = {}) {
     const path = options.socketPath || defaultSocket()
     const cwd = ctx.location?.directory || ""
-    const bot = process.env.RICE_BOT || ""
-    const permPath = process.env.RICE_PERM_SOCK || path
-    const decisions = process.env.RICE_BOT_DECISIONS || ""
+    // A terminal the bot opened inherits its environment and outlives it: then this is no bot (botlib/identidade.py).
+    const env = !process.env.RICE_BOT || (/^\d+$/.test(process.env.RICE_BOT_RUNNER || "") && existsSync("/proc/" + process.env.RICE_BOT_RUNNER)) ? process.env : {}
+    const bot = env.RICE_BOT || ""
+    const permPath = env.RICE_PERM_SOCK || path
+    const decisions = env.RICE_BOT_DECISIONS || ""
     const base = (sessionID) => ({ agent: "opencode", session: String(sessionID || ""), cwd, ...(bot ? { bot } : {}) })
     const open = new Map() // OpenCode permission id → withdraw the card
     const inputs = new Map() // tool call → { sessionID, tool, input }, while it runs: a permission request points at it

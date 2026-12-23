@@ -183,7 +183,7 @@ test("a bot's permission request carries the bot, follows RICE_PERM_SOCK and log
   const maestro = await fakeIsland("deny")
   const dir = mkdtempSync(join(tmpdir(), "rice-oc-bot-"))
   const decisions = join(dir, "otavio-1.decisions.jsonl")
-  Object.assign(process.env, { RICE_BOT: "otavio", RICE_PERM_SOCK: maestro.path, RICE_BOT_DECISIONS: decisions })
+  Object.assign(process.env, { RICE_BOT: "otavio", RICE_PERM_SOCK: maestro.path, RICE_BOT_DECISIONS: decisions, RICE_BOT_RUNNER: String(process.pid) })
   try {
     const ctx = fakeCtx()
     const stop = await (await load()).setup(ctx, { socketPath: island.path })
@@ -196,8 +196,16 @@ test("a bot's permission request carries the bot, follows RICE_PERM_SOCK and log
     const row = JSON.parse(readFileSync(decisions, "utf8").trim())
     assert.deepEqual([row.bot, row.tool, row.summary, row.decision], ["otavio", "shell", "rm x", "deny"])
     stop()
+    // A terminal the bot opened, once the bot is gone: a plain session, asking the island.
+    delete process.env.RICE_BOT_RUNNER
+    const plain = fakeCtx()
+    const later = await (await load()).setup(plain, { socketPath: island.path })
+    plain.push({ type: "permission.asked", data: { id: "p2", sessionID: "s2", action: "shell", resources: ["ls"] } })
+    await tick(100)
+    assert.deepEqual([island.lines.at(-1).event, island.lines.at(-1).bot, maestro.lines.length], ["permission_request", undefined, 1])
+    later()
   } finally {
-    for (const k of ["RICE_BOT", "RICE_PERM_SOCK", "RICE_BOT_DECISIONS"]) delete process.env[k]
+    for (const k of ["RICE_BOT", "RICE_PERM_SOCK", "RICE_BOT_DECISIONS", "RICE_BOT_RUNNER"]) delete process.env[k]
     island.close(); maestro.close(); rmSync(dir, { recursive: true, force: true })
   }
 })

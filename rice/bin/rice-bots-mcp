@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from botlib.equipe import TeamError, find_bot, load_team  # noqa: E402
+from botlib.identidade import forget_finished_bot  # noqa: E402
 from botlib.mcp import maestro, permissao, protocolo, remoto  # noqa: E402
 
 
@@ -25,6 +26,7 @@ def _may_conduct():
 
 
 def main(argv):
+    forget_finished_bot()
     for s in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(s, lambda n, f: sys.exit(0))
     if "--permissao" in argv:

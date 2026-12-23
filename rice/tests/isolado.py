@@ -9,5 +9,5 @@ os.environ.update({"RICE_BOTS_TEAM": str(EQUIPE), "RICE_PERFIL": f"{_tmp.name}/p
                    "RICE_BOTS_STATE": f"{_tmp.name}/estado", "RICE_BOTS_COFRE": f"{_tmp.name}/cofre", "RICE_THEMES": f"{_tmp.name}/temas",
                    "XDG_RUNTIME_DIR": _tmp.name, "RICE_VOZ": f"{_tmp.name}/sem-voz.onnx"})
 # quem roda os testes pode ser um bot do rice ou o maestro: nada disso vale aqui dentro
-for _k in ("RICE_BOT", "RICE_BOT_JOB", "RICE_BOT_DECISIONS", "RICE_MAESTRO", "RICE_REMOTO", "RICE_PERM_SOCK"):
+for _k in ("RICE_BOT", "RICE_BOT_JOB", "RICE_BOT_DECISIONS", "RICE_BOT_RUNNER", "RICE_MAESTRO", "RICE_REMOTO", "RICE_PERM_SOCK"):
     os.environ.pop(_k, None)

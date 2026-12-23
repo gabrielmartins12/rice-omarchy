@@ -72,9 +72,10 @@ class Flow(unittest.TestCase):
 
     def test_the_agent_gets_its_environment(self):
         self.fake('print(json.dumps({"result": os.environ["RICE_BOT"] + " " + os.environ["RICE_BOT_JOB"] + " " '
-                  '+ os.environ["RICE_BOT_DECISIONS"] + " " + os.getcwd() + " " + str(sys.stdin.read() == "")}))\n')
+                  '+ os.environ["RICE_BOT_DECISIONS"] + " " + os.environ["RICE_BOT_RUNNER"] + " " + os.getcwd() + " " + str(sys.stdin.read() == "")}))\n')
         r = passo.run_step(CLAUDIO, self.job, "x", "give")
-        bot, job, decisions, cwd, empty_stdin = r.text.split(" ")
+        bot, job, decisions, runner, cwd, empty_stdin = r.text.split(" ")
+        self.assertEqual(runner, str(os.getpid()))
         self.assertEqual((bot, job, cwd, empty_stdin), ("claudio", self.job["id"], str(self.cwd.resolve()), "True"))
         self.assertRegex(decisions, rf"/jobs/{self.job['id']}/claudio-\d+\.decisions\.jsonl$")
 
