@@ -1,0 +1,6 @@
+{"BackendState": "Running",
+ "Self": {"HostName": "notebook", "TailscaleIPs": ["100.64.0.1", "fd7a::1"], "Online": true},
+ "Peer": {
+  "nodekey:a": {"HostName": "servidor-casa", "TailscaleIPs": ["100.64.0.2"], "Online": true, "ExitNodeOption": true, "ExitNode": true},
+  "nodekey:b": {"HostName": "celular", "TailscaleIPs": ["100.64.0.3"], "Online": false, "ExitNodeOption": false, "ExitNode": false}
+ }}

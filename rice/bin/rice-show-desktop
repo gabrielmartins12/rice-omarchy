@@ -1,0 +1,22 @@
+#!/bin/bash
+# Show desktop, like a macOS hot corner: hide every window of the workspace,
+# and bring them back on the next call. Usage: rice-show-desktop [workspace-id]
+set -euo pipefail
+
+WS=${1:-$(hyprctl activeworkspace -j | jq -r '.id')}
+[[ $WS =~ ^[0-9]+$ ]] || exit 1
+TAG="rice-desktop-from-$WS"
+
+hidden=$(hyprctl clients -j | jq -r --arg tag "$TAG" '.[] | select(.workspace.name == "special:rice-desktop" and ((.tags // []) | index($tag))) | .address')
+
+if [[ -n $hidden ]]; then
+  for address in $hidden; do
+    hyprctl dispatch "hl.dsp.window.tag({ tag = \"-$TAG\", window = \"address:$address\" })" >/dev/null
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$WS\", follow = false, window = \"address:$address\" })" >/dev/null
+  done
+else
+  for address in $(hyprctl clients -j | jq -r --argjson ws "$WS" '.[] | select(.workspace.id == $ws) | .address'); do
+    hyprctl dispatch "hl.dsp.window.tag({ tag = \"+$TAG\", window = \"address:$address\" })" >/dev/null
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:rice-desktop\", follow = false, window = \"address:$address\" })" >/dev/null
+  done
+fi

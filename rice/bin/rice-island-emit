@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Tell the rice island what a coding agent is doing, or ask it for a permission.
+
+  rice-island-emit EVENT_JSON                       fire and forget
+  rice-island-emit --request [--timeout S] EVENT_JSON
+                                                    prints allow, deny or ask
+
+EVENT_JSON may be "-" to read it from stdin. An event is
+  {"agent", "session", "cwd", "pid", "event", "tool"?, "summary"?}
+with event one of session_start, prompt, tool_start, tool_end, waiting,
+permission_request, stop, session_end, error. The island never traps an agent:
+no island, a closed connection, a bad reply or the timeout all answer "ask",
+which sends the agent back to its own prompt.
+"""
+import json
+import os
+import socket
+import sys
+import time
+import uuid
+
+DECISIONS = {"allow", "deny", "ask"}
+MAX_LINE = 8192  # the island hangs up on a longer one (Model.js), counted as JavaScript does
+
+
+def socket_path() -> str:
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "rice-island.sock")
+
+
+def _stamp(event: dict) -> dict:
+    return {"v": 1, "ts": time.time(), **event}
+
+
+def line(event: dict) -> str:
+    """The event as it goes: text as it is (\\uXXXX would be six times longer), "?" for what UTF-8 can't carry."""
+    return json.dumps(event, ensure_ascii=False).encode("utf-8", "replace").decode() + "\n"
+
+
+def fits(event: dict) -> bool:
+    return len(line(_stamp({**event, "request_id": "0" * 32})).encode("utf-16-le")) // 2 <= MAX_LINE
+
+
+def _connect(path: str, timeout: float) -> socket.socket:
+    conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    conn.settimeout(timeout)
+    conn.connect(path)
+    return conn
+
+
+def emit(event: dict, path: str | None = None) -> None:
+    try:
+        with _connect(path or socket_path(), 0.5) as conn:
+            conn.sendall(line(_stamp(event)).encode())
+    except OSError:
+        pass
+
+
+def request(event: dict, timeout: float = 600, path: str | None = None) -> str:
+    # Um bot do maestro remoto pede ao maestro (RICE_PERM_SOCK); o resto, à ilha.
+    path = path or os.environ.get("RICE_PERM_SOCK") or None
+    message = _stamp({**event, "request_id": uuid.uuid4().hex})
+    deadline = time.monotonic() + timeout
+    try:
+        with _connect(path or socket_path(), min(timeout, 2)) as conn:
+            conn.sendall(line(message).encode())
+            buffer = b""
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return "ask"
+                conn.settimeout(remaining)
+                chunk = conn.recv(4096)
+                if not chunk:
+                    return "ask"
+                buffer += chunk
+                while b"\n" in buffer:
+                    answer, buffer = buffer.split(b"\n", 1)
+                    try:
+                        reply = json.loads(answer)
+                    except ValueError:
+                        return "ask"
+                    if isinstance(reply, dict) and reply.get("request_id") == message["request_id"]:
+                        return reply.get("decision") if reply.get("decision") in DECISIONS else "ask"
+    except (OSError, socket.timeout):
+        return "ask"
+
+
+def main(argv: list[str]) -> int:
+    asking = "--request" in argv
+    timeout = 600.0
+    if "--timeout" in argv:
+        timeout = float(argv[argv.index("--timeout") + 1])
+    rest = [a for i, a in enumerate(argv) if a not in ("--request", "--timeout") and (i == 0 or argv[i - 1] != "--timeout")]
+    if len(rest) != 1:
+        print(__doc__.strip().splitlines()[2], file=sys.stderr)
+        return 2
+    try:
+        event = json.loads(sys.stdin.read() if rest[0] == "-" else rest[0])
+    except ValueError:
+        print("ask" if asking else "", end="\n" if asking else "")
+        return 2
+    if asking:
+        print(request(event, timeout))
+    else:
+        emit(event)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

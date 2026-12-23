@@ -1,0 +1,12 @@
+{
+  "weather.empty": "Weather unavailable",
+  "weather.range": "high %1 · low %2",
+  "todo.title": "Tasks",
+  "todo.left": "%1 left",
+  "todo.placeholder": "New task",
+  "todo.empty": "Nothing here.",
+  "todo.delete": "Delete",
+  "todo.readonly": "Could not read todo.json; changes are not saved.",
+  "calendar.previous": "Previous month",
+  "calendar.next": "Next month"
+}

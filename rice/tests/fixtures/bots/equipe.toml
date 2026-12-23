@@ -1,0 +1,63 @@
+# Equipe inventada para os testes: os ids que eles esperam, dados de mentira, formas no lugar de fotos.
+
+[[bot]]
+id = "maestro"
+name = "Maestro"
+color = "#7A5C99"
+agent = "claude"
+model = "claude-opus-5-5"
+shape = "pill"
+permissions = "ler"
+maestro = true
+eyes = { style = "button", left = [0.37, 0.5], right = [0.63, 0.5], color = "#101010" }
+
+[[bot]]
+id = "claudio"
+name = "Claudio"
+color = "#C06040"
+agent = "claude"
+shape = "circle"
+permissions = "editar+comandos"
+commands = ["python3 -m pytest", "python3 -m unittest", "npm test"]
+eyes = { style = "dots", left = [0.38, 0.5], right = [0.62, 0.5], color = "#101010" }
+
+[[bot]]
+id = "eugenio"
+name = "Eugenio"
+color = "#3A7BD5"
+agent = "agy"
+shape = "triangle"
+permissions = "editar+comandos"
+commands = ["python3 -m pytest", "python3 -m unittest", "npm test"]
+eyes = { style = "arcs", left = [0.38, 0.5], right = [0.62, 0.5], color = "#101010" }
+
+[[bot]]
+id = "gepeto"
+name = "Gepeto"
+color = "#2F9E77"
+agent = "codex"
+shape = "hexagon"
+permissions = "editar+comandos"
+commands = ["python3 -m pytest", "python3 -m unittest", "npm test"]
+eyes = { style = "led", left = [0.38, 0.5], right = [0.62, 0.5], color = "#101010" }
+
+[[bot]]
+id = "otavio"
+name = "Otávio"
+color = "#B8962E"
+agent = "opencode"
+model = "exemplo/modelo-de-teste"
+shape = "drop"
+permissions = "editar+comandos"
+commands = ["python3 -m pytest", "python3 -m unittest", "npm test"]
+eyes = { style = "pills", left = [0.4, 0.5], right = [0.6, 0.5], color = "#101010" }
+
+[[bot]]
+id = "caixa"
+name = "Caixa"
+color = "#607080"
+agent = "claude"
+shape = "square"
+permissions = "editar"
+workdir = "@cofre"
+eyes = { style = "glow", left = [0.4, 0.5], right = [0.6, 0.5], color = "#101010" }

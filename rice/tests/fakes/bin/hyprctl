@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# FAKE_HYPR_ERR: erro que já estava lá; FAKE_HYPR_ERR_BLOCO: erro que só existe com o bloco do rice.
+echo "hyprctl $*" >>"$FAKE_DIR/log"
+[[ -z ${FAKE_SEM_HYPR-} ]] || { echo "HYPRLAND_INSTANCE_SIGNATURE not set! (is hyprland running?)"; exit 1; }
+case $* in
+  configerrors)
+    echo "${FAKE_HYPR_ERR-}"
+    if grep -q '>>> rice-omarchy' "$HOME/.config/hypr/bindings.lua"; then echo "${FAKE_HYPR_ERR_BLOCO-}"; fi ;;
+  "monitors -j") echo '[{"name":"DP-1"},{"name":"HDMI-A-1"}]' ;;
+  reload)
+    echo ok
+    if [[ -n ${FAKE_CTRL_C-} ]]; then kill -INT 0; fi ;; # o Ctrl+C do terminal vai para o grupo todo
+  *) echo "fake sem resposta para: hyprctl $*" >&2; exit 1 ;;
+esac
+if [[ -n ${FAKE_MATAR-} && "hyprctl $*" == *"$FAKE_MATAR"* ]]; then kill -9 "$PPID"; fi

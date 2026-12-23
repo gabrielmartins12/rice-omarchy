@@ -1,0 +1,3 @@
+# Copie para ~/.config/rice-omarchy/perfil.toml: o que é só desta máquina.
+cofre = ""  # pasta do cofre do Obsidian; vazio = notas em ~/.local/state/rice/bots/notas
+monitor_principal = ""  # nome da saída (veja `hyprctl monitors`); vazio = automático

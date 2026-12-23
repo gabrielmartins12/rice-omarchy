@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "rice.desktop",
+  "name": "Rice desktop widgets",
+  "version": "1.0.0",
+  "author": "rice-omarchy",
+  "description": "Calendar, weather and tasks on the main screen's desktop",
+  "kinds": ["service"],
+  "keepLoaded": true,
+  "entryPoints": { "service": "Desktop.qml" }
+}

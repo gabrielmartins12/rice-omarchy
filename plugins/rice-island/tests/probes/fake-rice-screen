@@ -1,0 +1,6 @@
+#!/bin/bash
+# Fake rice-screen for probes: logs its arguments, changes nothing; fails when asked to.
+echo "$*" >> "$PROBE_LOG"
+sleep "${PROBE_SLEEP:-0.2}"
+[[ -n ${PROBE_FAIL:-} && "$*" == *"$PROBE_FAIL"* ]] && exit 1
+exit 0

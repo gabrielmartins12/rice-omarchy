@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""O omarchy de mentira, com o shell junto. Como o de verdade, o shell guarda o shell.json na memória e o
+regrava inteiro um pouco depois de responder; edição de fora ele só vê com atraso, e plugin novo só depois
+do rescan. Estado e log em $FAKE_DIR."""
+import fcntl
+import json
+import os
+import shlex
+import signal
+import sys
+import time
+from pathlib import Path
+
+DIR, HOME = Path(os.environ["FAKE_DIR"]), Path(os.environ["HOME"])
+CFG = HOME / ".config/omarchy"
+ARQUIVO = CFG / "shell.json"
+MEMORIA, VISTO, PLUGINS = DIR / "memoria.json", DIR / "visto.json", DIR / "plugins.json"
+ATRASO = float(os.environ.get("FAKE_ATRASO", "0.05"))
+SECOES = ("left", "centerBegin", "center", "centerEnd", "right", "tray")
+PADRAO = {"version": 1, "bar": {"layout": {"center": [{"id": "omarchy.clock"}]}}, "plugins": []}
+
+args = sys.argv[1:]
+linha = shlex.join(["omarchy", *args])
+if args[:2] in (["plugin", "enable"], ["plugin", "disable"]):
+    linha += " [link]" if (CFG / "plugins" / args[2].replace(".", "-")).is_symlink() else " [sem link]"
+with open(DIR / "log", "a") as log:
+    log.write(linha + "\n")
+
+
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
+def morrer():
+    """Um corte de energia ou um Ctrl+C no instalador, logo depois deste comando."""
+    if os.environ.get("FAKE_MATAR") and os.environ["FAKE_MATAR"] in linha:
+        os.kill(os.getppid(), signal.SIGKILL)
+    if os.environ.get("FAKE_CTRL_C_EM") and os.environ["FAKE_CTRL_C_EM"] in linha:
+        os.kill(0, signal.SIGINT)  # o do terminal, para o grupo todo
+
+
+def erro(texto):
+    print(texto, file=sys.stderr)
+    sys.exit(1)
+
+
+def demorar():
+    """O shell fez o que se pediu, mas a resposta passou do prazo do omarchy-shell."""
+    if os.environ.get("FAKE_DEMORA"):
+        erro("omarchy-shell is not responding")
+
+
+def manifestos():
+    lidos = [json.loads(m.read_text()) for m in CFG.glob("plugins/[!.]*/manifest.json")]
+    return {m["id"]: "bar-widget" in m["kinds"] for m in lidos}
+
+
+def ilegivel():
+    """Com texto que não é um shell.json de versão 1, o shell usa o padrão e não grava nada por cima."""
+    try:
+        texto = ARQUIVO.read_text() if ARQUIVO.exists() else ""
+        return bool(texto.strip()) and json.loads(texto).get("version") != 1
+    except ValueError:
+        return True
+
+
+def carregar():
+    texto = ARQUIVO.read_text() if ARQUIVO.exists() else ""
+    if not texto.strip() or ilegivel():
+        texto = json.dumps(PADRAO)
+    VISTO.write_text(texto)
+    MEMORIA.write_text(texto)
+
+
+def memoria():
+    gravando = list(DIR.glob("gravando-*"))
+    if not MEMORIA.exists():
+        carregar()
+    elif not gravando and ARQUIVO.exists() and ARQUIVO.read_text() != VISTO.read_text() \
+            and time.time() - ARQUIVO.stat().st_mtime > ATRASO:
+        carregar()
+    return json.loads(MEMORIA.read_text())
+
+
+def gravar(config):
+    texto = json.dumps(config, indent=2, ensure_ascii=False) + "\n"
+    MEMORIA.write_text(texto)
+    if ilegivel():
+        return
+    aviso = DIR / f"gravando-{time.time_ns()}"
+    aviso.touch()
+    sys.stdout.flush()
+    if os.fork():
+        return
+    os.setsid()
+    nada = os.open(os.devnull, os.O_RDWR)
+    for fd in (0, 1, 2):
+        os.dup2(nada, fd)
+    os.close(trava.fileno())
+    time.sleep(ATRASO)
+    tmp = ARQUIVO.with_name(".shell.json.fake")
+    tmp.write_text(texto)
+    tmp.rename(ARQUIVO)
+    VISTO.write_text(texto)
+    MEMORIA.write_text(texto)  # ele relê o que gravou, mesmo que a memória já tenha andado
+    aviso.unlink()
+    os._exit(0)
+
+
+def conhecidos():
+    if not PLUGINS.exists():
+        PLUGINS.write_text(json.dumps({"em": 0, "novo": {}, "velho": {}}))
+    p = json.loads(PLUGINS.read_text())
+    return {"omarchy.clock": True, **(p["novo"] if time.time() >= p["em"] else p["velho"])}
+
+
+def achar(config, id_):
+    for lista in (*(config["bar"]["layout"][s] for s in SECOES), config["plugins"]):
+        for i, e in enumerate(lista):
+            if e["id"] == id_:
+                return lista, i
+    return None
+
+
+def mexer(verbo, id_, *resto):
+    config = memoria()
+    config.setdefault("plugins", [])
+    for s in SECOES:
+        config["bar"]["layout"].setdefault(s, [])
+    lugar = achar(config, id_)
+    if verbo == "enable":
+        if id_ not in conhecidos():
+            erro(f"plugin '{id_}' is not known; run: omarchy-shell shell rescanPlugins")
+        if conhecidos()[id_]:
+            secao = config["bar"]["layout"][resto[0]]
+            entrada = lugar[0].pop(lugar[1]) if lugar else {"id": id_}
+            secao.insert(int(resto[2]) if len(resto) > 2 else len(secao), entrada)
+        elif not lugar:
+            config["plugins"].append({"id": id_})
+    elif verbo == "disable":
+        if lugar:
+            lugar[0].pop(lugar[1])
+    else:  # bar set <id> <chave> <json> --json
+        if not lugar or lugar[0] is config["plugins"]:
+            erro(f"could not find widget {id_}")
+        lugar[0][lugar[1]][resto[0]] = json.loads(resto[1])
+    gravar(config)
+
+
+trava = open(DIR / "trava", "w")
+fcntl.flock(trava, fcntl.LOCK_EX)
+if os.environ.get("FAKE_SEM_SHELL") and (args[0] in ("plugin", "bar", "shell") or args[:2] == ["restart", "shell"]):
+    erro("omarchy-shell is not running")
+match [a for a in args if a != "-q"]:
+    case ["version"]:
+        print(os.environ.get("FAKE_VERSAO", "4.6.2-1"))
+    case ["pkg", "add", *nomes]:
+        if os.environ.get("FAKE_SEM_SUDO"):
+            erro("sudo: a password is required")
+        with open(DIR / "pacotes", "a") as f:
+            f.write("".join(n + "\n" for n in nomes))
+    case ["theme", "set", nome]:
+        if nome != "tokyo-night" and not (CFG / "themes" / nome).is_dir():
+            erro(f"Theme '{nome}' does not exist")
+        atual = HOME / ".local/state/omarchy/current/theme.name"
+        atual.parent.mkdir(parents=True, exist_ok=True)
+        atual.write_text(nome + "\n")
+    case ["install", "dictation", "superwhisper"]:
+        pass
+    case ["restart", "shell"]:
+        MEMORIA.unlink(missing_ok=True)
+    case ["plugin", verbo, *resto]:
+        mexer(verbo, *resto)
+        demorar()
+    case ["bar", "set", *resto]:
+        mexer("set", *resto)
+        demorar()
+    case ["shell", "shell", "ping"]:
+        print("ok")
+    case ["shell", "shell", "rescanPlugins"]:
+        velho = conhecidos()
+        PLUGINS.write_text(json.dumps({"em": time.time() + ATRASO, "novo": manifestos(), "velho": velho}))
+    case ["shell", "shell", "listPlugins"]:
+        print(json.dumps([{"id": i} for i in conhecidos()]))
+    case ["shell", "shell", "reloadConfig"]:
+        if os.environ.get("FAKE_ATROPELA") and not (DIR / "atropelou").exists():
+            (DIR / "atropelou").touch()  # o shell estava no meio de uma gravação: a edição de fora se perde
+            ARQUIVO.write_text(MEMORIA.read_text())
+        carregar()
+        print("ok")
+    case ["shell", "shell", "listShellConfig"]:
+        print(json.dumps(memoria()))
+    case _:
+        erro(f"fake sem resposta para: {linha}")
+morrer()

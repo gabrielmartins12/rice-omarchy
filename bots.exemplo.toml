@@ -1,0 +1,32 @@
+# A equipe de exemplo. Copie para ~/.config/rice-omarchy/bots.toml e ajuste, ou crie bots pela ilha.
+# permissions: "ler", "editar" ou "editar+comandos" (o teto do bot; uma tarefa só pode baixar).
+# workdir = "@cofre": o bot trabalha no cofre do perfil.toml (sem cofre, na pasta de notas do motor).
+
+[[bot]]
+id = "maestro"
+name = "Maestro"
+color = "#7A5C99"
+agent = "claude"
+shape = "pill"
+permissions = "ler"
+maestro = true
+eyes = { style = "button", left = [0.37, 0.5], right = [0.63, 0.5], color = "#1F2326" }
+
+[[bot]]
+id = "revisor"
+name = "Revisor"
+color = "#2F9E77"
+agent = "codex"
+shape = "hexagon"
+permissions = "ler"
+eyes = { style = "dots", left = [0.38, 0.5], right = [0.62, 0.5], color = "#1F2326" }
+
+[[bot]]
+id = "caixa"
+name = "Caixa"
+color = "#607080"
+agent = "claude"
+shape = "square"
+permissions = "editar"
+workdir = "@cofre"
+eyes = { style = "arcs", left = [0.4, 0.5], right = [0.6, 0.5], color = "#1F2326" }

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# O python de verdade, menos para o make_themes.py: tema de teste só pode cair no HOME do teste.
+if [[ ${1-} == */make_themes.py ]]; then
+  echo make_themes >>"$FAKE_DIR/log"
+  [[ -z ${FAKE_TEMA_FALHA-} ]] || exit 1
+  for m in vidro bonde noren painel grafite; do
+    mkdir -p "$HOME/.config/omarchy/themes/rice-$m"
+    echo "${FAKE_TEMA-gerado}" >"$HOME/.config/omarchy/themes/rice-$m/colors.toml"
+  done
+  exit 0
+fi
+exec "$FAKE_PYTHON" "$@"

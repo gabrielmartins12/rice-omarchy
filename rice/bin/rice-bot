@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+"""rice-bot: a ilha e o maestro falam com os bots por aqui.
+
+  rice-bot list [--json]
+  rice-bot give BOT [--job ID] [--perfil P] [--papel R] [--] TAREFA
+  rice-bot say BOT [--job ID] [--from-island [--modelo M] [--esforco E] [--perfil P] [--anexo ARQ]...] [--] MENSAGEM
+  rice-bot give BOT --parallel [...] [--] TAREFA     (na cópia da pasta; depois `wait`)
+  rice-bot wait [BOT...] [--job ID] [--timeout 900]
+  rice-bot nova BOT [--job ID]                       (nova conversa: o bot esquece a anterior)
+  rice-bot voltar BOT [--job ID]                     (volta à conversa anterior guardada)
+  rice-bot modelos AGENTE                            (modelos do agente, lidos da fonte, em JSON)
+  rice-bot status [--job ID] [--json]
+  rice-bot job new --cwd DIR | job close ID
+  rice-bot add < BOT_JSON | face-clean ORIGEM DESTINO
+
+Sem --job, usa o trabalho aberto da pasta atual (ou abre um). Códigos: 0 certo,
+1 algum bot falhou, 2 erro de uso, equipe ou pasta, 3 nenhum trabalho aberto.
+Texto que começa com "-" vai depois de "--".
+"""
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from botlib import equipe, modelos  # noqa: E402
+from botlib.agentes import NAMES  # noqa: E402
+from botlib.equipe import TeamError, add_bot, face_clean, find_bot, load_team  # noqa: E402
+from botlib.fluxo import cadeia, paralelo, passo  # noqa: E402
+from botlib.pastas import cofre_dir, perfil_dir  # noqa: E402
+from botlib.saidas import cofre  # noqa: E402
+from botlib.trabalho import fila, jobs  # noqa: E402
+
+
+def _job(args):
+    return jobs.load_job(args.job) if args.job else jobs.open_job_for(os.getcwd())
+
+
+def cmd_list(args):
+    try:
+        team = equipe.archived() if args.archived else load_team()
+    except TeamError as e:
+        if args.json:
+            print("[]")
+        print(e, file=sys.stderr)
+        return 2
+    keys = ("id", "name", "color", "agent", "model", "shape", "face", "eyes", "permissions", "maestro")
+    if args.json:
+        print(json.dumps([{k: b[k] for k in keys} for b in team], ensure_ascii=False))
+    else:
+        for b in team:
+            print(f"{b['id']}\t{b['name']}\t{b['agent']}\t{b['permissions']}")
+            try:
+                if b["workdir"]:
+                    jobs.check_workdir(b["workdir"])
+            except jobs.JobError as e:
+                print(f"{b['name']}: {e}", file=sys.stderr)
+    return 0
+
+
+def _show(turns):
+    print(cadeia.render(turns))
+    return 0 if all(t.result.ok for t in turns) else 1
+
+
+def cmd_give(args):
+    bot = find_bot(load_team(), args.bot)
+    if args.parallel:
+        run = paralelo.start(args.bot, _job(args), args.text, args.perfil, args.papel, worktree=True)
+        print(f"{bot['name']} começou em {run.cwd}")
+        return 0
+    return _show(cadeia.give(args.bot, _job(args), args.text, profile=args.perfil, role=args.papel))
+
+
+def cmd_say(args):
+    find_bot(load_team(), args.bot)
+    if args.from_island:
+        choice = {"model": args.modelo, "effort": args.esforco, "profile": args.perfil, "files": args.anexo}
+        print(cadeia.from_island(args.bot, args.text, choice))
+        return 0
+    return _show(cadeia.say(args.bot, _job(args), args.text))
+
+
+def cmd_wait(args):
+    return _show(paralelo.wait(_job(args), args.bots or None, timeout=args.timeout))
+
+
+def cmd_run(args):
+    """Interno: o passo em segundo plano disparado por paralelo.start."""
+    written = []
+
+    def deliver(result):  # uma vez só: depois o maestro pode já ter dado outro passo ao bot
+        if not written:
+            paralelo.write_result(args.job, args.bot, result, args.cwd, args.branch)
+            written.append(result)
+
+    try:
+        job = jobs.load_job(args.job)
+        if args.branch:  # na cópia (worktree): sem trava
+            bot = find_bot(load_team(), args.bot)
+            result = passo.run_step(bot, {**job, "cwd": args.cwd}, args.text, args.mode, args.perfil, args.papel)
+        else:
+            step = cadeia.give if args.mode == "give" else cadeia.say
+            extra = {"profile": args.perfil, "role": args.papel} if args.mode == "give" else {}
+            result = step(args.bot, job, args.text, on_done=lambda t: deliver(t.result), **extra)[0].result
+    except (TeamError, jobs.JobError) as e:  # o maestro lê o motivo, não "parou antes de responder"
+        result = passo.StepResult(False, "", str(e))
+    deliver(result)
+    return 0 if result.ok else 1
+
+
+def cmd_add(args):
+    try:
+        data = json.loads(sys.stdin.read())
+    except ValueError:
+        raise TeamError("bot novo: JSON inválido na entrada") from None
+    print(add_bot(data))
+    return 0
+
+
+def cmd_edit(args):
+    try:
+        changes = json.loads(sys.stdin.read())
+    except ValueError:
+        raise TeamError("editar bot: JSON inválido na entrada") from None
+    equipe.edit_bot(args.bot, changes)
+    return 0
+
+
+def cmd_shelf(args):
+    {"archive": equipe.archive_bot, "restore": equipe.restore_bot, "remove": equipe.remove_bot}[args.cmd](args.bot)
+    return 0
+
+
+def cmd_face_clean(args):
+    face_clean(args.source, args.dest)
+    return 0
+
+
+def cmd_new_chat(args):
+    job = jobs.load_job(args.job) if args.job else jobs.latest_open_job()
+    if job:
+        bot = find_bot(load_team(), args.bot)
+        had = job["sessions"].get(bot["id"], "")
+        job = jobs.forget_session(job["id"], bot["id"])
+        if job.get("note"):  # a ilha limpa o chat a partir desta marca; a Caixa acha a sessão guardada pelo cofre
+            cofre.append(job, "nova", bot, f"começa do zero; a conversa anterior ficou guardada (sessão {had})"
+                         if had else "começa do zero")
+    return 0
+
+
+def cmd_back(args):
+    job = jobs.load_job(args.job) if args.job else jobs.latest_open_job()
+    bot = find_bot(load_team(), args.bot)
+    if not job or not jobs.back_session(job["id"], bot["id"]):
+        print("nenhuma conversa anterior guardada", file=sys.stderr)
+        return 1
+    if job.get("note"):
+        cofre.append(job, "voltar", bot, "retoma a conversa anterior")
+    return 0
+
+
+def cmd_models(args):
+    print(json.dumps(modelos.for_agent(args.agente), ensure_ascii=False))
+    return 0
+
+
+def cmd_status(args):
+    job = jobs.load_job(args.job) if args.job else jobs.latest_open_job()
+    if job is None:
+        print("nenhum trabalho aberto")
+        return 3
+    queued = len(fila.peek(job["id"]))
+    if args.json:
+        note_path = str(cofre_dir() / job["note"]) if job.get("note") else ""
+        print(json.dumps({**job, "queued": queued, "note_path": note_path}, ensure_ascii=False))
+    else:
+        print(f"{job['id']} · {'aberto' if job['open'] else 'fechado'} · {job['cwd']}")
+        print("bots: " + (", ".join(job["bots"]) or "nenhum") + (f" · {queued} na fila" if queued else ""))
+        if job.get("note"):
+            print(f"nota: {job['note']}")
+    return 0
+
+
+def cmd_job(args):
+    if args.action == "new":
+        print(jobs.new_job(args.cwd)["id"])
+    else:
+        jobs.close_job(args.id)
+    return 0
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="rice-bot", description="Os bots do rice.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("list")
+    s.add_argument("--json", action="store_true")
+    s.add_argument("--archived", action="store_true")
+    s.set_defaults(fn=cmd_list)
+    s = sub.add_parser("edit")
+    s.add_argument("bot")
+    s.set_defaults(fn=cmd_edit)
+    for name in ("archive", "restore", "remove"):
+        s = sub.add_parser(name)
+        s.add_argument("bot")
+        s.set_defaults(fn=cmd_shelf)
+    for name, fn in (("give", cmd_give), ("say", cmd_say)):
+        s = sub.add_parser(name)
+        s.add_argument("bot")
+        s.add_argument("text")
+        s.add_argument("--job")
+        if name == "give":
+            s.add_argument("--perfil")
+            s.add_argument("--papel", default="")
+            s.add_argument("--parallel", action="store_true")
+        else:
+            s.add_argument("--from-island", action="store_true")
+            # o que o dono escolheu no chat, só para esta mensagem
+            s.add_argument("--modelo", default="")
+            s.add_argument("--esforco", default="", choices=("",) + passo.EFFORTS)
+            s.add_argument("--perfil")
+            s.add_argument("--anexo", action="append", default=[])
+        s.set_defaults(fn=fn)
+    s = sub.add_parser("nova")  # nova conversa com o bot no trabalho aberto
+    s.add_argument("bot")
+    s.add_argument("--job")
+    s.set_defaults(fn=cmd_new_chat)
+    s = sub.add_parser("voltar")  # volta à conversa anterior do bot
+    s.add_argument("bot")
+    s.add_argument("--job")
+    s.set_defaults(fn=cmd_back)
+    s = sub.add_parser("modelos")  # lidos sempre da fonte do agente
+    s.add_argument("agente", choices=NAMES)
+    s.set_defaults(fn=cmd_models)
+    s = sub.add_parser("wait")
+    s.add_argument("bots", nargs="*")
+    s.add_argument("--job")
+    s.add_argument("--timeout", type=int, default=900)
+    s.set_defaults(fn=cmd_wait)
+    s = sub.add_parser("_run")
+    s.add_argument("bot")
+    s.add_argument("text")
+    s.add_argument("--job", required=True)
+    s.add_argument("--mode", choices=("give", "say"), default="give")
+    s.add_argument("--cwd", required=True)
+    s.add_argument("--branch", default="")
+    s.add_argument("--perfil")
+    s.add_argument("--papel", default="")
+    s.set_defaults(fn=cmd_run)
+    s = sub.add_parser("add")
+    s.set_defaults(fn=cmd_add)
+    s = sub.add_parser("face-clean")
+    s.add_argument("source")
+    s.add_argument("dest")
+    s.set_defaults(fn=cmd_face_clean)
+    s = sub.add_parser("status")
+    s.add_argument("--job")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_status)
+    s = sub.add_parser("job")
+    jsub = s.add_subparsers(dest="action", required=True)
+    n = jsub.add_parser("new")
+    n.add_argument("--cwd", required=True)
+    c = jsub.add_parser("close")
+    c.add_argument("id")
+    s.set_defaults(fn=cmd_job)
+    return p
+
+
+def _file_error(e):
+    """Uma linha com o caminho; se é o da pasta das notas, também onde se troca essa pasta."""
+    text = f"{e.filename}: {e.strerror}" if e.filename else str(e)
+    notes, path = cofre_dir(), Path(str(e.filename or "."))
+    if path in (notes, *notes.parents) or notes in path.parents:
+        text += f" (a pasta das notas é {notes}; confira o `cofre` em {perfil_dir() / 'perfil.toml'})"
+    return text
+
+
+def main(argv):
+    args = parser().parse_args(argv)
+    try:
+        return args.fn(args)
+    except (TeamError, jobs.JobError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    except OSError as e:
+        print(_file_error(e), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

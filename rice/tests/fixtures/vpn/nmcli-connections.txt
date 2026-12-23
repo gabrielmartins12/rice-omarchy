@@ -1,0 +1,5 @@
+MinhaRede 5G:6c2b-wifi:802-11-wireless:yes:yes
+lo:9a1e-lo:loopback:yes:no
+VPN Exemplo ção:1111-aaaa:wireguard:yes:no
+Escritório\: Sede:2222-bbbb:vpn:no:yes
+Outra coisa:3333-cccc:vpn:no:no

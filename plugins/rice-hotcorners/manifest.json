@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "rice.hotcorners",
+  "name": "Hot corners",
+  "version": "1.0.0",
+  "author": "rice",
+  "description": "macOS-style hot corners on the screen corners the cursor really stops in",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}

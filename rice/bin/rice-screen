@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Change one screen and re-lay every connected screen so they still touch.
+
+Usage: rice-screen <output> [--rotate 0|90|180|270] [--mode WxH@R] [--scale 1|1.25|1.5|1.6|2]
+                   [--position XxY]
+
+Without --position, screens are placed left to right in their current order,
+touching, with their vertical centers on one line. With --position the output
+goes exactly there and every other screen stays where it is; a position that
+would cover another screen is refused. The screens are read from Hyprland as it
+runs, changed live, and saved with Omarchy's own omarchy-hyprland-monitor-persist,
+so its display panel and this tool keep one record. If Hyprland refuses the
+change, the screens go back and nothing is saved.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+
+DEGREES = {"0": 0, "90": 1, "180": 2, "270": 3}
+SCALES = ("1", "1.25", "1.5", "1.6", "2")
+MODE = re.compile(r"^\d+x\d+@\d+(\.\d+)?$")
+POSITION = re.compile(r"^(-?\d+)x(-?\d+)$")
+FARTHEST = 16384  # logical pixels from the origin; well past any real desk
+
+
+def hyprctl(*args: str) -> str:
+    return subprocess.run(["hyprctl", *args], capture_output=True, text=True).stdout.strip()
+
+
+def monitors_now() -> list[dict]:
+    return json.loads(subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, check=True).stdout)
+
+
+def from_live(live: list[dict]) -> list[dict]:
+    return [{"output": m["name"], "mode": f'{m["width"]}x{m["height"]}@{m["refreshRate"]:.2f}',
+             "scale": f'{m["scale"]:.2f}', "position": (m["x"], m["y"]), "transform": m["transform"]} for m in live]
+
+
+def _size(m: dict) -> tuple[int, int]:
+    w, h = (int(v) for v in re.match(r"(\d+)x(\d+)", m["mode"]).groups())
+    if m["transform"] % 2:
+        w, h = h, w
+    scale = float(m["scale"])
+    return round(w / scale), round(h / scale)
+
+
+def _covers(a: dict, b: dict) -> bool:
+    (ax, ay), (aw, ah) = a["position"], _size(a)
+    (bx, by), (bw, bh) = b["position"], _size(b)
+    return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
+
+
+def layout(monitors: list[dict], output: str, changes: dict) -> list[dict]:
+    if output not in {m["output"] for m in monitors}:
+        raise ValueError(f"unknown output {output}")
+    placed = [dict(m, **changes) if m["output"] == output else dict(m) for m in monitors]
+    if "position" in changes:
+        moved = next(m for m in placed if m["output"] == output)
+        for other in placed:
+            if other is not moved and _covers(moved, other):
+                raise ValueError(f"{output} at {changes['position'][0]}x{changes['position'][1]} would cover {other['output']}")
+        return placed
+    placed.sort(key=lambda m: m["position"][0])
+    tallest = max(_size(m)[1] for m in placed)
+    x = 0
+    for m in placed:
+        w, h = _size(m)
+        m["position"] = (x, (tallest - h) // 2)
+        x += w
+    return placed
+
+
+def expression(monitors: list[dict]) -> str:
+    """Every screen in one hyprctl eval, so none passes through an overlapping layout."""
+    return " ".join(f'hl.monitor({{ output = "{m["output"]}", mode = "{m["mode"]}", position = "{m["position"][0]}x{m["position"][1]}", '
+                    f'scale = {m["scale"]}, transform = {m["transform"]} }})' for m in monitors)
+
+
+def persist(m: dict) -> None:
+    subprocess.run(["omarchy-hyprland-monitor-persist", m["output"], m["scale"], m["mode"],
+                    f'{m["position"][0]}x{m["position"][1]}', str(m["transform"])], check=False)
+
+
+def changes_from(argv: list[str], live: list[dict]) -> tuple[str, dict]:
+    """Checks every value before anything is written; raises ValueError."""
+    parser = argparse.ArgumentParser(prog="rice-screen", add_help=False, exit_on_error=False)
+    parser.add_argument("output")
+    parser.add_argument("--rotate", choices=DEGREES)
+    parser.add_argument("--mode")
+    parser.add_argument("--scale", choices=SCALES)
+    parser.add_argument("--position")
+    try:
+        args = parser.parse_args(argv)
+    except (argparse.ArgumentError, SystemExit) as error:
+        raise ValueError(str(error) or "bad arguments")
+    changes = {}
+    if args.rotate is not None:
+        changes["transform"] = DEGREES[args.rotate]
+    if args.scale is not None:
+        changes["scale"] = f"{float(args.scale):.2f}"
+    if args.mode is not None:
+        modes = next((m.get("availableModes", []) for m in live if m.get("name") == args.output), [])
+        if not MODE.match(args.mode) or args.mode + "Hz" not in modes:
+            raise ValueError(f"{args.output} does not offer the mode {args.mode}")
+        changes["mode"] = args.mode
+    if args.position is not None:
+        found = POSITION.match(args.position)
+        if not found or any(abs(int(v)) > FARTHEST for v in found.groups()):
+            raise ValueError(f"bad position {args.position}: give XxY in whole pixels, within {FARTHEST} of 0x0")
+        changes["position"] = (int(found[1]), int(found[2]))
+    if not changes:
+        raise ValueError("nothing to change: give --rotate, --mode, --scale or --position")
+    return args.output, changes
+
+
+def main(argv: list[str]) -> int:
+    live = monitors_now()
+    before = from_live(live)
+    try:
+        output, changes = changes_from(argv, live)
+        after = layout(before, output, changes)
+    except ValueError as error:
+        print(f"rice-screen: {error}", file=sys.stderr)
+        return 2
+    answer = hyprctl("eval", expression(after))
+    if answer != "ok":
+        hyprctl("eval", expression(before))
+        print(f"rice-screen: change undone, Hyprland reported: {answer}", file=sys.stderr)
+        return 1
+    for m in after:
+        persist(m)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

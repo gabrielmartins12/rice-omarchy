@@ -1,0 +1,3 @@
+github-copilot/auto
+opencode/big-pickle
+opencode/deepseek-v4.1-flash-free

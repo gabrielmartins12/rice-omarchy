@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "rice.island",
+  "name": "Island",
+  "version": "1.0.0",
+  "author": "rice",
+  "description": "The bar's dynamic island: clock, media and agents at a glance; agents, media and quick settings on click",
+  "kinds": [
+    "bar-widget",
+    "service"
+  ],
+  "entryPoints": {
+    "barWidget": "Island.qml",
+    "service": "Agents.qml"
+  },
+  "barWidget": {
+    "displayName": "Island",
+    "description": "Clock, media, agents and quick settings",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  },
+  "keepLoaded": true
+}

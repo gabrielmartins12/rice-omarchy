@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "rice.windowcontrols",
+  "name": "Window controls",
+  "version": "1.0.0",
+  "author": "rice",
+  "description": "Mac-style close, minimize and zoom for the focused window, with its app name",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "WindowControls.qml" },
+  "barWidget": {
+    "displayName": "Window controls",
+    "description": "Close, minimize and zoom the focused window",
+    "category": "Compositor",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}

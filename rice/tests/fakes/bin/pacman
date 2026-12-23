@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# pacman -Q <pacote>: instalado é o que o "omarchy pkg add" de mentira anotou.
+echo "pacman $*" >>"$FAKE_DIR/log"
+[[ $1 == -Q ]] && grep -qxF -- "${*: -1}" "$FAKE_DIR/pacotes" 2>/dev/null

@@ -1,0 +1,6 @@
+# Pacotes do repositório oficial que o rice usa e que podem faltar; o install.sh mostra os que faltam e pergunta.
+# O resto que o código chama (jq, socat, wl-clipboard, wtype, python-gobject, networkmanager...) já vem com o Omarchy.
+tailscale
+localsend
+imagemagick
+networkmanager-openvpn

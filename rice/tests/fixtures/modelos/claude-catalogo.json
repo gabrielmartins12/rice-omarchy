@@ -1,0 +1,148 @@
+{
+ "version": 2,
+ "fetchedAt": 1700000000000,
+ "staleAt": 1700000000000,
+ "catalog": {
+  "config": {
+   "models": [
+    {
+     "id": "claude-opus-5-6",
+     "name": "Opus 5.6",
+     "short_name": "Opus",
+     "description": "For complex work and everyday tasks",
+     "section": "main",
+     "thinking": {
+      "type": "effort",
+      "description": "Higher effort means more thorough responses, but takes longer and uses your limits faster.",
+      "effort_options": [
+       {
+        "id": "low",
+        "name": "Low"
+       },
+       {
+        "id": "medium",
+        "name": "Medium",
+        "badge": {
+         "message": "Recommended",
+         "variant": "neutral"
+        }
+       },
+       {
+        "id": "high",
+        "name": "High"
+       },
+       {
+        "id": "xhigh",
+        "name": "Extra"
+       },
+       {
+        "id": "max",
+        "name": "Max",
+        "badge": {
+         "message": "5× or more usage",
+         "variant": "warning"
+        },
+        "tooltip": {
+         "content": "Claude thinks longer with Max effort and can consume 5× or more usage than Medium."
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "claude-opus-5-5",
+     "name": "Opus 5.5",
+     "short_name": "Opus",
+     "description": "For complex work and everyday tasks",
+     "section": "main",
+     "thinking": {
+      "type": "effort",
+      "description": "Higher effort means more thorough responses, but takes longer and uses your limits faster.",
+      "effort_options": [
+       {
+        "id": "low",
+        "name": "Low"
+       },
+       {
+        "id": "medium",
+        "name": "Medium",
+        "badge": {
+         "message": "Recommended",
+         "variant": "neutral"
+        }
+       },
+       {
+        "id": "high",
+        "name": "High"
+       },
+       {
+        "id": "xhigh",
+        "name": "Extra"
+       },
+       {
+        "id": "max",
+        "name": "Max",
+        "badge": {
+         "message": "3.5× or more usage",
+         "variant": "warning"
+        },
+        "tooltip": {
+         "content": "Claude thinks longer with Max effort and can consume 3.5× or more usage than Medium."
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "claude-fable-5-2",
+     "name": "Fable 5.2",
+     "short_name": "Fable",
+     "description": "For your toughest challenges",
+     "section": "main",
+     "thinking": {
+      "type": "effort",
+      "description": "Higher effort means more thorough responses, but takes longer and uses your limits faster.",
+      "effort_options": [
+       {
+        "id": "low",
+        "name": "Low"
+       },
+       {
+        "id": "medium",
+        "name": "Medium",
+        "badge": {
+         "message": "Recommended",
+         "variant": "neutral"
+        }
+       },
+       {
+        "id": "high",
+        "name": "High"
+       },
+       {
+        "id": "xhigh",
+        "name": "Extra"
+       },
+       {
+        "id": "max",
+        "name": "Max",
+        "tooltip": {
+         "content": "May use excessive tokens resulting in long response times and may hit token limits. Use sparingly for the hardest tasks."
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "claude-haiku-4-5-20251001",
+     "name": "Haiku 4.5",
+     "short_name": "Haiku",
+     "section": "overflow",
+     "thinking": {
+      "type": "none"
+     }
+    }
+   ]
+  }
+ }
+}

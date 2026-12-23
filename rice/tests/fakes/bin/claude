@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Como o de verdade: o escopo user mora em ~/.claude.json; add recusa nome que já existe, remove o que falta.
+echo "claude $*" >>"$FAKE_DIR/log"
+# FAKE_CONTA: outra conta em uso; o omarchy-agent-account-exec só respeita um CLAUDE_CONFIG_DIR ou o pino, mesmo vazio.
+[[ -n ${CLAUDE_CONFIG_DIR-} || -v OMARCHY_AGENT_CLAUDE_HOME ]] || CLAUDE_CONFIG_DIR=${FAKE_CONTA-}
+conf=${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json
+[[ -e $conf ]] || echo '{}' >"$conf"
+case "$1 $2 $3 $4 $5" in
+  "mcp add -s user rice-bots") novo=$(jq -e --arg c "$7" 'if .mcpServers["rice-bots"] then empty else .mcpServers["rice-bots"] = {type: "stdio", command: $c, args: [], env: {}} end' "$conf") ;;
+  "mcp remove -s user rice-bots") novo=$(jq -e 'if .mcpServers["rice-bots"] then del(.mcpServers["rice-bots"]) else empty end' "$conf") ;;
+  *) exit 1 ;;
+esac || exit 1
+printf '%s\n' "$novo" >"$conf"

@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""rice-maestro [claude|codex] [--remoto] [pasta]: abre o agente maestro na pasta.
+rice-maestro dizer [--codex-json JSON] | calar | voz on|off|status | falar
+
+Marca a sessão (RICE_MAESTRO=1 e STATE/maestro.json) e vira o agente (exec).
+--remoto, só com o Claude: Remote Control ligado ("Maestro") e os pedidos de
+permissão dos bots indo ao maestro, para responder pelo celular.
+
+dizer: fala o texto da entrada (ou da última resposta do Codex), se a voz está
+ligada e o maestro não está no modo remoto. falar (o atalho Super+Alt+M e o
+microfone da ilha): grava para o maestro e envia sozinho quando o texto é colado;
+de novo, para a gravação. Sem maestro no terminal, vai para o Maestro da ilha.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from botlib.pastas import RICE, private_dir, state_dir  # noqa: E402
+from botlib.saidas import ditado, voz  # noqa: E402
+from botlib.trabalho.jobs import JobError, check_workdir  # noqa: E402
+
+
+def _maestro_window():
+    """O endereço da janela do maestro e se ela está em foco; ("", False) sem maestro aberto."""
+    try:
+        pid = json.loads((state_dir() / "maestro.json").read_text())["pid"]
+        if not Path(f"/proc/{int(pid)}").exists():
+            return "", False
+    except (OSError, ValueError, KeyError, TypeError):
+        return "", False
+    found = subprocess.run([str(RICE / "bin" / "rice-window-for-pid"), str(pid)], capture_output=True, text=True)
+    words = found.stdout.split()
+    address = words[0] if words and re.fullmatch(r"0x[0-9a-fA-F]+", words[0]) else ""
+    return address, words[1:2] == ["focused"]
+
+
+def _avisa(text):
+    """Quem chama é um atalho ou a ilha, sem terminal: o motivo vai também numa notificação."""
+    print(text, file=sys.stderr)
+    try:
+        subprocess.run(["notify-send", "-a", "Maestro", "Falar com o Maestro", text], capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def falar():
+    """Liga e desliga: grava para o maestro e envia sozinho quando o superwhisper cola o texto.
+    Maestro no terminal: cola na janela dele e aperta Enter. Senão, o Maestro da ilha: o campo
+    do chat dele recebe o texto e a ilha envia o que estiver lá."""
+    if shutil.which("superwhisper") is None:
+        _avisa("O ditado precisa do Superwhisper. Para instalar: omarchy install dictation superwhisper")
+        return 1
+    if ditado.phase() == "recording":  # a segunda vez para; quem começou é quem envia
+        return subprocess.run(["superwhisper", "stop"]).returncode
+    address, _ = _maestro_window()
+    if address:  # o mesmo foco do focusCommand da ilha
+        subprocess.run(["hyprctl", "dispatch", f'hl.dsp.focus({{ window = hl.get_window("address:{address}") }})'],
+                       capture_output=True)
+    else:
+        subprocess.run(["omarchy-shell", "rice.island", "talk"], capture_output=True)
+    before = ditado.newest().get("timestamp")
+    ditado.wake()  # uns 3 s quando os modelos saíram da placa; se não acordar, o start diz por quê
+    started = subprocess.run(["superwhisper", "start"]).returncode
+    if started:
+        _avisa("O Superwhisper não começou a gravar. Para ver o motivo, rode num terminal: superwhisper start")
+        return started
+    if not ditado.wait_pasted(before):
+        return 0
+    if not address:
+        subprocess.run(["omarchy-shell", "rice.island", "talkSend"], capture_output=True)
+    elif _maestro_window() == (address, True):  # foi para outra janela: não envia
+        subprocess.run(["wtype", "-k", "Return"])
+    return 0
+
+
+def voice(argv):
+    cmd, arg = argv[0], argv[1] if len(argv) > 1 else ""
+    if cmd == "dizer":
+        if arg == "--codex-json":  # o notify do Codex vale para toda sessão dele: só o maestro fala
+            if os.environ.get("RICE_MAESTRO") != "1":
+                return 0
+            try:
+                text = json.loads(argv[-1]).get("last-assistant-message") or ""
+            except (ValueError, AttributeError):
+                text = ""
+        else:
+            text = sys.stdin.read()
+        if voz.enabled() and os.environ.get("RICE_REMOTO") != "1":
+            voz.speak(text)
+        return 0
+    if cmd == "calar":
+        voz.stop()
+        return 0
+    if cmd == "voz":
+        if arg in ("on", "off"):
+            voz.set_enabled(arg == "on")
+        print("ligada" if voz.enabled() else "desligada")
+        return 0
+    return falar()
+
+
+def main(argv):
+    if argv and argv[0] in ("dizer", "calar", "voz", "falar"):
+        return voice(argv)
+    remote = "--remoto" in argv
+    rest = [a for a in argv if a != "--remoto"]
+    agent = rest.pop(0) if rest and rest[0] in ("claude", "codex") else "claude"
+    if len(rest) > 1 or (rest and rest[0].startswith("-")):
+        print(__doc__.splitlines()[0], file=sys.stderr)
+        return 2
+    if remote and agent != "claude":
+        print("modo remoto só com o Claude", file=sys.stderr)
+        return 2
+    try:
+        cwd = check_workdir(rest[0] if rest else os.getcwd())
+    except JobError as e:
+        print(e, file=sys.stderr)
+        return 2
+    if shutil.which(agent) is None:
+        print(f"o {agent} não está instalado (ou não está no PATH)", file=sys.stderr)
+        return 2
+    mark = private_dir(state_dir()) / "maestro.json"
+    mark.write_text(json.dumps({"pid": os.getpid(), "agent": agent, "remoto": remote, "cwd": str(cwd)}))
+    env = {**os.environ, "RICE_MAESTRO": "1"}
+    args = [agent]
+    if remote:
+        env["RICE_REMOTO"] = "1"
+        # liberar o pedido de um bot sempre pergunta ao dono, mesmo no modo automático ou depois de um "não pergunte mais"
+        ask = {"permissions": {"ask": ["mcp__rice-bots__liberar_permissao"]}}
+        args += ["--remote-control", "Maestro", "--settings", json.dumps(ask)]
+    os.chdir(cwd)
+    os.execvpe(agent, args, env)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

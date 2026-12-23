@@ -1,0 +1,12 @@
+{
+  "weather.empty": "Clima indisponível",
+  "weather.range": "máx %1 · mín %2",
+  "todo.title": "Tarefas",
+  "todo.left": "%1 pendentes",
+  "todo.placeholder": "Nova tarefa",
+  "todo.empty": "Nada por aqui.",
+  "todo.delete": "Apagar",
+  "todo.readonly": "Não deu para ler o todo.json; mudanças não são salvas.",
+  "calendar.previous": "Mês anterior",
+  "calendar.next": "Próximo mês"
+}

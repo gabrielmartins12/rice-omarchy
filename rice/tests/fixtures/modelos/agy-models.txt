@@ -1,0 +1,4 @@
+gemini-helium-high	Gemini Helium (High)
+gemini-helium-xhigh	Gemini Helium (XHigh)
+gemini-helium-medium	Gemini Helium (Medium)
+gemini-helium-low	Gemini Helium (Low)

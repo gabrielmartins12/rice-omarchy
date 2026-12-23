@@ -1,0 +1,44 @@
+name: testes
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash  # com pipefail
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 3.14 é o Python do Omarchy (Arch).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Programas que os testes exigem
+        run: for c in jq setsid shellcheck; do command -v "$c" || { echo "falta $c"; exit 1; }; done
+      # -v: o que for pulado aparece no log, com o motivo.
+      - name: Python
+        working-directory: rice
+        run: python3 -m unittest discover -v -s tests
+      - name: Node
+        run: |
+          shopt -s failglob  # sem isto, um padrão que não casa roda zero testes e passa
+          node --test plugins/*/tests/*.test.mjs rice/adapters/opencode/tests/*.test.mjs
+      - name: Varredura de dados pessoais
+        run: bash rice/tools/varredura.sh
+      - name: Scripts de shell
+        run: |
+          mapfile -t scripts < <(git ls-files -z | xargs -0 awk 'FNR==1 && /^#!.*[\/ ](ba)?sh$/{print FILENAME}')
+          for f in "${scripts[@]}"; do bash -n "$f"; done
+          shellcheck -S error "${scripts[@]}"

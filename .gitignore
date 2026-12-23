@@ -1,0 +1,11 @@
+__pycache__/
+*.bak*
+.superpowers/
+node_modules/
+rice/bots.toml
+rice/bots/
+.impeccable/config.json
+.impeccable/*.cache.json
+.impeccable/mocks/
+.impeccable/review/
+docs/superpowers/plans/

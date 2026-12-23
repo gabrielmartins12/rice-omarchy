@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T00:00:00Z",
+  "title": "Design System: Rice do Omarchy",
+  "extensions": {
+    "shadows": [],
+    "motion": [
+      {
+        "name": "mac-spring",
+        "value": "spring(mass 1, stiffness 320, dampening 34)",
+        "purpose": "Hyprland: janelas entram e se movem, popin 85%."
+      },
+      {
+        "name": "mac-out",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Hyprland: camadas (popin 95%) e áreas de trabalho (slide)."
+      },
+      {
+        "name": "mac-close",
+        "value": "cubic-bezier(0.4, 0, 1, 1)",
+        "purpose": "Hyprland: janela fechando, velocidade 1.8."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "QML Style.easeOut: largura da pílula, entrada da visão geral."
+      },
+      {
+        "name": "duration-enter",
+        "value": "180ms",
+        "purpose": "Tamanho e entrada (pílula, visão geral). Sempre via Style.duration()."
+      },
+      {
+        "name": "duration-dim",
+        "value": "160ms",
+        "purpose": "Escurecimento da barra durante um pedido de permissão."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Ilha (pílula)",
+      "kind": "custom",
+      "refersTo": "island-pill",
+      "description": "Pílula no centro da barra: hora em mono e avatares de agentes, na cor da ilha.",
+      "html": "<div class=\"ds-pill\"><span class=\"ds-pill-time\">14:32</span><span class=\"ds-avatar\"><i></i><i></i></span></div>",
+      "css": ".ds-pill { display:inline-flex; align-items:center; gap:10px; height:24px; padding:0 12px; border-radius:9999px; background:#141C27; color:#EDE6D6; border:1px solid transparent; transition:border-color .18s cubic-bezier(.23,1,.32,1); cursor:pointer; } .ds-pill:hover, .ds-pill:focus-visible { border-color:rgba(237,230,214,.25); outline:none; } .ds-pill-time { font:600 12px 'JetBrainsMono Nerd Font', monospace; font-feature-settings:'tnum'; } .ds-avatar { display:inline-flex; gap:2px; align-items:center; justify-content:center; width:15px; height:15px; border-radius:4.5px; background:#D97757; } .ds-avatar i { width:2.5px; height:2.5px; border-radius:50%; background:#141C27; }"
+    },
+    {
+      "name": "Permitir",
+      "kind": "button",
+      "refersTo": "button-allow",
+      "description": "Ação principal do cartão de permissão, no destaque do mundo.",
+      "html": "<button class=\"ds-btn-allow\">Permitir</button>",
+      "css": ".ds-btn-allow { background:#D2452F; color:#FFFFFF; border:none; border-radius:10px; padding:6px 16px; font:600 12px 'Noto Sans CJK JP', sans-serif; cursor:pointer; } .ds-btn-allow:hover { filter:brightness(1.12); } .ds-btn-allow:focus-visible { outline:1px solid #EDE6D6; outline-offset:2px; }"
+    },
+    {
+      "name": "Negar",
+      "kind": "button",
+      "refersTo": "button-deny",
+      "description": "Resposta secundária, em contorno, afastada do Permitir.",
+      "html": "<button class=\"ds-btn-deny\">Negar</button>",
+      "css": ".ds-btn-deny { background:transparent; color:#EDE6D6; border:1px solid rgba(237,230,214,.25); border-radius:10px; padding:6px 16px; font:600 12px 'Noto Sans CJK JP', sans-serif; cursor:pointer; } .ds-btn-deny:hover { background:rgba(237,230,214,.08); } .ds-btn-deny:focus-visible { outline:1px solid #EDE6D6; outline-offset:2px; }"
+    },
+    {
+      "name": "Cartão de permissão",
+      "kind": "card",
+      "refersTo": "permission-card",
+      "description": "A ilha aberta num pedido: agente, ferramenta e o comando inteiro em mono.",
+      "html": "<div class=\"ds-perm\"><div class=\"ds-perm-name\">Claude · parser</div><div class=\"ds-perm-tool\">Bash</div><pre class=\"ds-perm-cmd\">go test ./...</pre></div>",
+      "css": ".ds-perm { width:420px; padding:16px; background:#141C27; color:#EDE6D6; border:1px solid rgba(237,230,214,.14); border-radius:10px; } .ds-perm-name { font:600 12px 'Noto Sans CJK JP', sans-serif; } .ds-perm-tool { font:400 11px 'JetBrainsMono Nerd Font', monospace; opacity:.78; margin-top:2px; } .ds-perm-cmd { margin:12px 0 0; padding:8px; border-radius:10px; background:rgba(237,230,214,.07); font:400 10px/1.35 monospace; white-space:pre-wrap; word-break:break-all; }"
+    },
+    {
+      "name": "Cartão de widget",
+      "kind": "card",
+      "refersTo": "desktop-card",
+      "description": "Widget da área de trabalho na cor de cartão do mundo, fio de cabelo, sem sombra.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-title\">Tarefas</div><div class=\"ds-card-sub\">Nada por aqui.</div></div>",
+      "css": ".ds-card { width:300px; padding:16px; background:rgba(30,42,58,.93); color:#EDE6D6; border:1px solid rgba(237,230,214,.08); border-radius:10px; } .ds-card-title { font:600 13px 'Noto Sans CJK JP', sans-serif; } .ds-card-sub { font:400 11px 'Noto Sans CJK JP', sans-serif; opacity:.78; margin-top:10px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Uma rua na chuva, cinco letreiros",
+    "overview": "Cada mundo tem seus papéis de parede (`rice/wallpapers/<mundo>/`, de 2 a 4) e uma paleta tirada deles: noren é cultura asiática (marinho e vermelhão), bonde é anime (vinho e sakura), painel é esporte (preto e âmbar), grafite é video game (grafite e verde), vidro é cultura pop (roxo e neon). Muda papel de parede, paleta, fonte de rótulo, raio e um único gesto próprio, mas a estrutura é a mesma. Tudo é escuro, quase opaco e calmo: texto legível depois de horas de código vale mais que efeito, e cor e movimento só aparecem quando carregam informação.\n\nUm só material: a ilha (pílula na barra), o painel que ela abre e o cartão de permissão são o mesmo objeto na cor `island` do mundo, com fio de cabelo em vez de moldura colorida. Os widgets da área de trabalho usam o `card`, um tom acima. A barra usa o `background`.",
+    "keyCharacteristics": [
+      "Escuro, opaco, sem sombra; profundidade por tom e por fio de 1 px.",
+      "Destaque raro: ação principal, item atual e foco.",
+      "Mono para números e comandos; fonte do mundo para rótulos.",
+      "Avatares de agente dizem quem pela forma e cor, e o que pelos olhos.",
+      "Todo movimento passa por `Style.duration()` e some com `reduceMotion`."
+    ],
+    "rules": [
+      {
+        "name": "A Regra do Material Único",
+        "body": "Pílula, painel e cartão de permissão são `rice.island` com fio de 1 px a 0,14 da tinta (`shell.popups.toml`). Um painel novo da ilha herda isso; não ganha cor própria nem moldura no destaque.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Destaque Raro",
+        "body": "Por superfície, o destaque marca uma coisa: a ação principal, o item atual ou o foco. Botão secundário é contorno, não destaque.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Piso de 0,78",
+        "body": "Texto secundário nunca fica abaixo de opacidade 0,78 em `bodySmall`. Menos que isso só para o que não é para ler: dias fora do mês (0,3), tarefa feita (0,45).",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra da Mono Numérica",
+        "body": "Todo número que muda (hora, dia, temperatura, contador) usa mono com `font.features: { \"tnum\": 1 }`.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra do Texto Cru",
+        "body": "Todo texto vindo de agente, comando ou dado externo usa `textFormat: Text.PlainText`. Sempre. Rich text de um agente é uma porta aberta.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra do Vidro Só Onde é Vidro",
+        "body": "Blur só no mundo vidro e só atrás do que é translúcido. Janelas ficam quase opacas em todos os mundos.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do mudar mundos só em `rice/worlds.toml` e regenerar com `make_themes.py`.",
+      "Do ler cor, raio, fonte e alpha de `Commons.Color.pick(\"rice.<chave>\", fallback)`.",
+      "Do usar a cor `rice.island` com fio de 1 px para qualquer superfície nova que saia da ilha.",
+      "Do manter texto secundário em `bodySmall` a 0,78 ou mais.",
+      "Do pôr números em mono com `tnum` e rótulos na `rice.ui-font`.",
+      "Do usar `Text.PlainText` em todo texto de agente ou externo.",
+      "Do passar toda duração por `Style.duration()` e garantir que o estado se leia sem animação.",
+      "Do mostrar estado de agente nos olhos do avatar e deixar o detalhe para o hover."
+    ],
+    "donts": [
+      "Don't usar o destaque como fundo de superfície ou para mais de uma coisa por superfície.",
+      "Don't pôr sombra, nem moldura colorida em painel ou cartão.",
+      "Don't ligar blur fora do mundo vidro, nem baixar terminais abaixo de 0,95.",
+      "Don't adicionar \"sempre permitir\" ou juntar Permitir e Negar.",
+      "Don't usar três pontinhos, spinner ou texto fixo para estado de agente.",
+      "Don't fixar hex de mundo no QML; o sakura do bonde e as cores dos agentes são as únicas exceções.",
+      "Don't editar os arquivos em `themes/rice-*/` à mão; são gerados."
+    ]
+  }
+}

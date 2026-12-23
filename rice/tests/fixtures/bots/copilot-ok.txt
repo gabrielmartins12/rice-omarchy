@@ -1,0 +1,2 @@
+{"type": "assistant.message", "data": {"content": "ok", "phase": "final_answer"}}
+{"type": "result", "sessionId": "00000000-0000-4000-8000-000000000011", "exitCode": 0}

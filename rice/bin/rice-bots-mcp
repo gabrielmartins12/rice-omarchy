@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""rice-bots-mcp: o servidor MCP do maestro; com --permissao, o de permissão dos bots Claude.
+
+SIGTERM ou SIGHUP (o cliente fechando) param os bots e fecham o trabalho, como o fim da entrada.
+"""
+import os
+import signal
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from botlib.equipe import TeamError, find_bot, load_team  # noqa: E402
+from botlib.mcp import maestro, permissao, protocolo, remoto  # noqa: E402
+
+
+def _may_conduct():
+    """Fora de um bot, qualquer um rege. Dentro de um bot (RICE_BOT), só o que tem maestro = true."""
+    bot_id = os.environ.get("RICE_BOT")
+    if not bot_id:
+        return True
+    try:
+        return bool(find_bot(load_team(), bot_id)["maestro"])
+    except TeamError:
+        return False
+
+
+def main(argv):
+    for s in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(s, lambda n, f: sys.exit(0))
+    if "--permissao" in argv:
+        protocolo.serve(permissao.tools(), permissao.INSTRUCTIONS)
+    elif not _may_conduct():
+        print("rice-bots-mcp: só um bot maestro recebe as ferramentas do maestro", file=sys.stderr)
+        return 2
+    else:
+        desk = remoto.Desk() if os.environ.get("RICE_REMOTO") == "1" else None
+        text = maestro.INSTRUCTIONS + ("\n\n" + maestro.REMOTE_INSTRUCTIONS if desk else "")
+
+        def close():
+            for s in (signal.SIGTERM, signal.SIGHUP):  # um segundo sinal não corta a parada dos bots no meio
+                signal.signal(s, signal.SIG_IGN)
+            maestro.close()
+            if desk:
+                desk.close()
+
+        protocolo.serve(maestro.tools(remote=desk), text, on_close=close)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

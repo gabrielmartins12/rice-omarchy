@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""rice-anexo: arquivos para uma mensagem da ilha, um caminho por linha na saída.
+
+  rice-anexo escolher      abre o seletor de arquivos do sistema (portal), vários de uma vez
+  rice-anexo colar         o que está na área de transferência: arquivos copiados, ou uma
+                           imagem (salva em ~/.local/state/rice/bots/anexos)
+
+Nada na saída quer dizer nada escolhido (ou só texto para colar). Código 0 sempre que
+deu para perguntar; 1 quando o portal ou o wl-paste não responderam.
+"""
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from botlib.pastas import private_dir, state_dir  # noqa: E402
+
+
+def _paths(uris):
+    return [unquote(urlparse(u).path) for u in uris if u.startswith("file://")]
+
+
+def escolher():
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    token = f"rice{os.getpid()}"
+    handle = f"/org/freedesktop/portal/desktop/request/{bus.get_unique_name()[1:].replace('.', '_')}/{token}"
+    loop, out = GLib.MainLoop(), {"uris": []}
+
+    def answered(_conn, _sender, _path, _iface, _signal, params):
+        code, results = params.unpack()
+        out["uris"] = list(results.get("uris", [])) if code == 0 else []
+        loop.quit()
+
+    bus.signal_subscribe("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request", "Response", handle,
+                         None, Gio.DBusSignalFlags.NO_MATCH_RULE, answered)
+    options = {"multiple": GLib.Variant("b", True), "handle_token": GLib.Variant("s", token)}
+    bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                  "org.freedesktop.portal.FileChooser", "OpenFile",
+                  GLib.Variant("(ssa{sv})", ("", "Anexar à mensagem", options)), GLib.VariantType("(o)"),
+                  Gio.DBusCallFlags.NONE, -1, None)
+    loop.run()
+    return _paths(out["uris"])
+
+
+def colar():
+    types = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=5).stdout.split()
+    if "text/uri-list" in types:  # arquivos copiados no gerenciador de arquivos
+        uris = subprocess.run(["wl-paste", "--type", "text/uri-list"], capture_output=True, text=True, timeout=5).stdout
+        return [p for p in _paths(uris.split()) if os.path.isfile(p)]
+    image = next((t for t in types if t in ("image/png", "image/jpeg", "image/webp")), "")
+    if not image:
+        return []
+    dest = private_dir(state_dir() / "anexos") / f"colado-{time.strftime('%Y%m%d-%H%M%S')}.{image.split('/')[1]}"
+    with open(dest, "wb") as f:
+        subprocess.run(["wl-paste", "--type", image], stdout=f, check=True, timeout=10)
+    return [str(dest)]
+
+
+def main(argv):
+    if argv not in (["escolher"], ["colar"]):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        paths = escolher() if argv[0] == "escolher" else colar()
+    except Exception as e:  # o portal ou o wl-paste: a ilha só fica sem anexo
+        print(e, file=sys.stderr)
+        return 1
+    print("\n".join(paths))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

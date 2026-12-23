@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# As esperas do instalador, mais curtas; o número de tentativas é o mesmo.
+exec "$FAKE_SLEEP" 0.02

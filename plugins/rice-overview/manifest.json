@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "rice.overview",
+  "name": "Overview",
+  "version": "1.0.0",
+  "author": "rice",
+  "description": "Mission Control: every window of the screen at once; click one to go to it",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Overview.qml" }
+}

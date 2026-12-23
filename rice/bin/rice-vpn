@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""rice-vpn: as VPNs da ilha (WireGuard e OpenVPN pelo NetworkManager, e o Tailscale). Saída em JSON.
+
+  rice-vpn lista                 VPNs e o Tailscale
+  rice-vpn estado                só os nomes ligados (para a lista lateral da ilha)
+  rice-vpn ligar NOME | desligar NOME
+  rice-vpn campos NOME           os campos, sem segredos
+  rice-vpn mudar NOME CAMPO VALOR
+  rice-vpn segredo NOME CHAVE    o valor vem pelo stdin (private-key ou password), nunca por argv
+  rice-vpn texto NOME            a conf como texto, com os segredos trocados por (guardada)
+  rice-vpn editar NOME           abre a conf num editor, espera fechar e aplica
+  rice-vpn importar ARQUIVO [--nome N]          .conf ou .ovpn; entra desligada
+  rice-vpn importar --texto TIPO [--nome N]     a conf vem pelo stdin (wireguard ou openvpn)
+  rice-vpn esquecer NOME
+  rice-vpn tailscale ligar|desligar|entrar | tailscale saida NOME|-
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from botlib.vpn import importar, nm, ovpn, segredo, tailscale, wg  # noqa: E402
+
+
+def out(value):
+    print(json.dumps(value, ensure_ascii=False))
+    return 0
+
+
+def kind(nome):
+    """O módulo dos campos desta VPN, pelo tipo que o NM diz."""
+    for v in nm.listar():
+        if v["name"] == nome:
+            return wg if v["kind"] == "wireguard" else ovpn
+    return None
+
+
+def by_kind(nome, fn):
+    mod = kind(nome)
+    return fn(mod) if mod else {"ok": False, "erro": f"VPN não encontrada: {nome}"}
+
+
+TERMINAL_EDITORS = ("nvim", "vim", "vi", "nano", "micro", "hx", "helix", "fresh")
+WAIT_EDITORS = ("code", "code-insiders", "codium", "cursor", "subl", "zed")
+
+
+def editor_argv(editor, path):
+    """O editor do Omarchy aberto de um jeito que espera o dono fechar (a ilha não tem terminal)."""
+    if editor in TERMINAL_EDITORS:
+        return ["xdg-terminal-exec", "--", editor, path]
+    if editor in WAIT_EDITORS:
+        return [editor, "--wait", path]
+    return ["omarchy-launch-editor", "--inline", path]  # o Plain espera; outro editor de janela pode não esperar
+
+
+def default_editor():
+    try:
+        return (Path.home() / ".local/state/omarchy/defaults/editor").read_text().split()[0]
+    except (OSError, IndexError):
+        return "plain"
+
+
+def editar(nome):
+    mod = kind(nome)
+    if not mod:
+        return {"ok": False, "erro": f"VPN não encontrada: {nome}"}
+    before = mod.texto(nome)
+    fd, path = tempfile.mkstemp(suffix=".conf", prefix="vpn-", dir=os.environ.get("XDG_RUNTIME_DIR") or None)
+    try:
+        with os.fdopen(fd, "w") as f:  # mkstemp já cria 0600
+            f.write(before)
+        subprocess.run(editor_argv(default_editor(), path))
+        after = open(path).read()
+    finally:
+        os.unlink(path)
+    return {"ok": True, "erro": "", "igual": True} if after == before else mod.aplicar(nome, after)
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="rice-vpn")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("lista").set_defaults(fn=lambda a: out({"vpns": nm.listar(), "tailscale": tailscale.estado()}))
+    sub.add_parser("estado").set_defaults(fn=lambda a: out({"ligadas": nm.ligadas()}))
+    for verb, fn in (("ligar", nm.ligar), ("desligar", nm.desligar)):
+        s = sub.add_parser(verb)
+        s.add_argument("nome")
+        s.set_defaults(fn=lambda a, fn=fn: out(fn(a.nome)))
+    s = sub.add_parser("campos")
+    s.add_argument("nome")
+    s.set_defaults(fn=lambda a: out(by_kind(a.nome, lambda m: m.campos(a.nome))))
+    s = sub.add_parser("mudar")
+    s.add_argument("nome")
+    s.add_argument("campo")
+    s.add_argument("valor")
+    s.set_defaults(fn=lambda a: out(by_kind(a.nome, lambda m: m.mudar(a.nome, a.campo, a.valor))))
+    s = sub.add_parser("segredo")
+    s.add_argument("nome")
+    s.add_argument("chave", choices=("private-key", "password"))
+    s.set_defaults(fn=lambda a: out(segredo.gravar(a.nome, a.chave, sys.stdin.readline())))
+    s = sub.add_parser("texto")
+    s.add_argument("nome")
+    s.set_defaults(fn=lambda a: print(by_kind(a.nome, lambda m: m.texto(a.nome)), end="") or 0)
+    s = sub.add_parser("editar")
+    s.add_argument("nome")
+    s.set_defaults(fn=lambda a: out(editar(a.nome)))
+    s = sub.add_parser("importar")
+    s.add_argument("arquivo", nargs="?")
+    s.add_argument("--texto", choices=("wireguard", "openvpn"))
+    s.add_argument("--nome")
+    s.set_defaults(fn=lambda a: out(importar.de_texto(sys.stdin.read(), a.texto, a.nome) if a.texto
+                                    else importar.de_arquivo(a.arquivo or "", a.nome)))
+    s = sub.add_parser("esquecer")
+    s.add_argument("nome")
+    s.set_defaults(fn=lambda a: out(importar.esquecer(a.nome)))
+    s = sub.add_parser("tailscale")
+    s.add_argument("acao", choices=("ligar", "desligar", "entrar", "saida"))
+    s.add_argument("no", nargs="?", default="-")
+    s.set_defaults(fn=lambda a: out(tailscale.saida(a.no) if a.acao == "saida" else getattr(tailscale, a.acao)()))
+    return p
+
+
+def main(argv):
+    args = parser().parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
