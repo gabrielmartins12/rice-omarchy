@@ -36,7 +36,8 @@ jobs:
           shopt -s failglob  # sem isto, um padrão que não casa roda zero testes e passa
           node --test plugins/*/tests/*.test.mjs rice/adapters/opencode/tests/*.test.mjs
       - name: Varredura de dados pessoais
-        run: bash rice/tools/varredura.sh
+        # O usuário da máquina do GitHub é "runner", uma palavra comum no código; o que interessa é o dono do repositório.
+        run: USER=$GITHUB_REPOSITORY_OWNER bash rice/tools/varredura.sh
       - name: Scripts de shell
         run: |
           mapfile -t scripts < <(git ls-files -z | xargs -0 awk 'FNR==1 && /^#!.*[\/ ](ba)?sh$/{print FILENAME}')
